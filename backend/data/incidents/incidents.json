@@ -1,0 +1,218 @@
+[
+  {
+    "id": "INC-2024-03",
+    "title": "API Gateway 502 Errors After Auth Service Deployment",
+    "description": "Users experiencing 502 Bad Gateway errors when accessing API. Error rate spiked to 15% immediately after auth-service v2.3.1 deployment.",
+    "affected_services": ["api-gateway", "auth-service"],
+    "severity": "P1",
+    "status": "resolved",
+    "created_at": "2024-03-12T14:23:00Z",
+    "resolved_at": "2024-03-12T14:55:00Z",
+    "duration_minutes": 32,
+    "customer_impact": "High - 15% of API requests failing",
+    "timeline": [
+      {
+        "timestamp": "2024-03-12T14:23:00Z",
+        "event": "First customer reports of 502 errors",
+        "severity": "initial_detection"
+      },
+      {
+        "timestamp": "2024-03-12T14:25:00Z",
+        "event": "Incident declared P1, team assembled",
+        "severity": "escalation"
+      },
+      {
+        "timestamp": "2024-03-12T14:28:00Z",
+        "event": "Correlated with auth-service deployment at 14:20",
+        "severity": "diagnosis"
+      },
+      {
+        "timestamp": "2024-03-12T14:30:00Z",
+        "event": "Memory usage on auth-service pods at 95%",
+        "severity": "diagnosis"
+      },
+      {
+        "timestamp": "2024-03-12T14:35:00Z",
+        "event": "Rollback initiated to auth-service v2.3.0",
+        "severity": "mitigation"
+      },
+      {
+        "timestamp": "2024-03-12T14:40:00Z",
+        "event": "Error rate dropped to baseline (<0.1%)",
+        "severity": "resolution"
+      },
+      {
+        "timestamp": "2024-03-12T14:55:00Z",
+        "event": "Incident resolved after 15min monitoring period",
+        "severity": "closure"
+      }
+    ],
+    "root_cause": "Auth service v2.3.1 introduced a memory leak in JWT token validation. Under load, services ran out of memory and crashed, causing 502 errors from the gateway.",
+    "root_cause_category": "code_defect",
+    "mitigation_steps": [
+      "Rolled back auth-service to v2.3.0",
+      "Increased health check frequency",
+      "Added memory usage alerts for auth-service"
+    ],
+    "prevention_actions": [
+      "Add memory profiling to staging tests",
+      "Implement gradual rollout for auth-service",
+      "Add automated rollback on high error rate"
+    ],
+    "lessons_learned": [
+      "Need better memory leak detection in staging",
+      "Gradual rollout would have limited blast radius",
+      "Faster rollback could have reduced MTTR by 10 minutes"
+    ],
+    "tags": ["deployment", "memory-leak", "auth", "gateway", "rollback"],
+    "responders": ["@alice", "@bob", "@charlie"]
+  },
+  {
+    "id": "INC-2024-02",
+    "title": "Database Connection Pool Exhaustion",
+    "description": "Application servers unable to connect to database. Connection pool exhausted during traffic spike.",
+    "affected_services": ["api-service", "postgres-primary"],
+    "severity": "P0",
+    "status": "resolved",
+    "created_at": "2024-02-15T09:45:00Z",
+    "resolved_at": "2024-02-15T10:12:00Z",
+    "duration_minutes": 27,
+    "customer_impact": "Critical - All API requests failing",
+    "timeline": [
+      {
+        "timestamp": "2024-02-15T09:45:00Z",
+        "event": "Database connection errors in application logs",
+        "severity": "initial_detection"
+      },
+      {
+        "timestamp": "2024-02-15T09:47:00Z",
+        "event": "P0 incident declared - all services down",
+        "severity": "escalation"
+      },
+      {
+        "timestamp": "2024-02-15T09:50:00Z",
+        "event": "Identified max_connections=100 limit reached",
+        "severity": "diagnosis"
+      },
+      {
+        "timestamp": "2024-02-15T09:52:00Z",
+        "event": "Traffic spike from marketing campaign detected",
+        "severity": "diagnosis"
+      },
+      {
+        "timestamp": "2024-02-15T09:55:00Z",
+        "event": "Increased max_connections to 500",
+        "severity": "mitigation"
+      },
+      {
+        "timestamp": "2024-02-15T09:58:00Z",
+        "event": "Killed idle connections older than 5 minutes",
+        "severity": "mitigation"
+      },
+      {
+        "timestamp": "2024-02-15T10:00:00Z",
+        "event": "Services recovered, connection pool healthy",
+        "severity": "resolution"
+      },
+      {
+        "timestamp": "2024-02-15T10:12:00Z",
+        "event": "Incident resolved after monitoring period",
+        "severity": "closure"
+      }
+    ],
+    "root_cause": "Database max_connections limit (100) was too low for traffic spike. Application connection pool size (50 per pod × 8 pods = 400) exceeded database limit.",
+    "root_cause_category": "capacity_planning",
+    "mitigation_steps": [
+      "Increased max_connections to 500",
+      "Killed idle connections",
+      "Reduced connection pool size per pod to 20"
+    ],
+    "prevention_actions": [
+      "Implement connection pooler (PgBouncer)",
+      "Add connection usage monitoring and alerting",
+      "Right-size application connection pools",
+      "Load test with production-level connection counts"
+    ],
+    "lessons_learned": [
+      "Need better capacity planning for database connections",
+      "Marketing campaigns should trigger infra review",
+      "Connection pooling layer would prevent this class of issue"
+    ],
+    "tags": ["database", "connections", "capacity", "traffic-spike"],
+    "responders": ["@db-team", "@platform-team"]
+  },
+  {
+    "id": "INC-2024-01",
+    "title": "Redis Cache Cluster Split-Brain",
+    "description": "Redis cluster experienced split-brain condition causing inconsistent cache reads and application errors.",
+    "affected_services": ["redis-cluster", "api-service", "user-service"],
+    "severity": "P1",
+    "status": "resolved",
+    "created_at": "2024-01-20T16:30:00Z",
+    "resolved_at": "2024-01-20T17:15:00Z",
+    "duration_minutes": 45,
+    "customer_impact": "Medium - Intermittent errors, cached data inconsistencies",
+    "timeline": [
+      {
+        "timestamp": "2024-01-20T16:30:00Z",
+        "event": "Network partition between Redis nodes detected",
+        "severity": "initial_detection"
+      },
+      {
+        "timestamp": "2024-01-20T16:32:00Z",
+        "event": "Cache read errors reported by API service",
+        "severity": "impact"
+      },
+      {
+        "timestamp": "2024-01-20T16:35:00Z",
+        "event": "Identified split-brain: two nodes claiming to be master",
+        "severity": "diagnosis"
+      },
+      {
+        "timestamp": "2024-01-20T16:40:00Z",
+        "event": "Network issue traced to AWS availability zone degradation",
+        "severity": "diagnosis"
+      },
+      {
+        "timestamp": "2024-01-20T16:45:00Z",
+        "event": "Manually failed over to healthy availability zone",
+        "severity": "mitigation"
+      },
+      {
+        "timestamp": "2024-01-20T16:50:00Z",
+        "event": "Cleared inconsistent cache data",
+        "severity": "mitigation"
+      },
+      {
+        "timestamp": "2024-01-20T17:00:00Z",
+        "event": "Cache cluster stabilized, monitoring for 15 minutes",
+        "severity": "resolution"
+      },
+      {
+        "timestamp": "2024-01-20T17:15:00Z",
+        "event": "Incident resolved",
+        "severity": "closure"
+      }
+    ],
+    "root_cause": "AWS availability zone network degradation caused Redis cluster nodes to lose connectivity. Insufficient quorum configuration allowed split-brain condition.",
+    "root_cause_category": "infrastructure",
+    "mitigation_steps": [
+      "Failed over to healthy AZ",
+      "Flushed inconsistent cache data",
+      "Reconfigured Redis cluster quorum settings"
+    ],
+    "prevention_actions": [
+      "Distribute Redis nodes across 3+ availability zones",
+      "Configure proper quorum (n/2 + 1)",
+      "Add network partition detection alerts",
+      "Implement circuit breaker for cache failures"
+    ],
+    "lessons_learned": [
+      "Two-node Redis cluster is insufficient for HA",
+      "Need better AZ health monitoring",
+      "Application should handle cache failures gracefully"
+    ],
+    "tags": ["redis", "split-brain", "network-partition", "availability-zone"],
+    "responders": ["@cache-team", "@sre-team"]
+  }
+]
